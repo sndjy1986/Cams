@@ -99,5 +99,59 @@ export const ALL_CAMERAS: Camera[] = [
     lat: 34.850,
     lng: -82.310,
     direction: 'NB'
+  },
+  { 
+    id: 'cam12',
+    name: 'MM 4.2', 
+    url: 'https://s20.us-east-1.skyvdn.com/rtplive/30500/playlist.m3u8', 
+    description: 'Mile Marker 4.2 - Closest Lanes are NB Traffic',
+    lat: 34.471,
+    lng: -82.867,
+    direction: 'NB'
+  },
+  { 
+    id: 'cam13',
+    name: 'MM 9.2', 
+    url: 'https://s20.us-east-1.skyvdn.com/rtplive/30501/playlist.m3u8', 
+    description: 'Mile Marker 9.2 - Closest Lanes are NB Traffic',
+    lat: 34.506,
+    lng: -82.814,
+    direction: 'NB'
+  },
+  { 
+    id: 'cam14',
+    name: 'MM 11.2', 
+    url: 'https://s20.us-east-1.skyvdn.com/rtplive/30502/playlist.m3u8', 
+    description: 'Mile Marker 11.2 - Closest Lanes are SB Traffic',
+    lat: 34.519,
+    lng: -82.793,
+    direction: 'SB'
+  },
+  { 
+    id: 'cam15',
+    name: 'MM 12.2', 
+    url: 'https://s20.us-east-1.skyvdn.com/rtplive/30503/playlist.m3u8', 
+    description: 'Mile Marker 12.2 - Closest Lanes are NB Traffic',
+    lat: 34.526,
+    lng: -82.783,
+    direction: 'NB'
+  },
+  { 
+    id: 'cam16',
+    name: 'MM 13.6', 
+    url: 'https://s20.us-east-1.skyvdn.com/rtplive/30504/playlist.m3u8', 
+    description: 'Mile Marker 13.6 - Closest Lanes are SB Traffic',
+    lat: 34.536,
+    lng: -82.768,
+    direction: 'SB'
+  },
+  { 
+    id: 'cam17',
+    name: 'MM 17.6', 
+    url: 'https://s20.us-east-1.skyvdn.com/rtplive/30505/playlist.m3u8', 
+    description: 'Mile Marker 17.6 - Closest Lanes are NB Traffic',
+    lat: 34.563,
+    lng: -82.726,
+    direction: 'NB'
   }
 ];
