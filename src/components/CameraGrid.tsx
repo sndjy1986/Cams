@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Camera } from '../types';
 import { ALL_CAMERAS } from '../constants';
 import { CameraPlayer } from './CameraPlayer';
@@ -11,29 +11,42 @@ export const CameraGrid: React.FC = () => {
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [pageIndex, setPageIndex] = useState(0);
+  const [rotateIndex, setRotateIndex] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
   const REFRESH_RATE = 900000; // Hardcoded 15 min (900,000ms)
-  const ROTATE_INTERVAL = 12000; // 12s per page
-
-  const pageCount = Math.max(1, Math.ceil(ALL_CAMERAS.length / gridSize));
+  const ROTATE_INTERVAL = 12000; // 12s per camera
 
   useEffect(() => {
     if (!autoRotate) return;
     const id = setInterval(() => {
-      setPageIndex(prev => (prev + 1) % pageCount);
+      setRotateIndex(prev => (prev + 1) % ALL_CAMERAS.length);
     }, ROTATE_INTERVAL);
     return () => clearInterval(id);
-  }, [autoRotate, pageCount]);
+  }, [autoRotate]);
 
+  // If the user leaves fullscreen (e.g. Esc), drop back to the grid.
   useEffect(() => {
-    if (!autoRotate) return;
-    const start = (pageIndex * gridSize) % ALL_CAMERAS.length;
-    const next: Camera[] = [];
-    for (let i = 0; i < gridSize; i++) {
-      next.push(ALL_CAMERAS[(start + i) % ALL_CAMERAS.length]);
+    const onFsChange = () => {
+      if (!document.fullscreenElement) setAutoRotate(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleRotate = () => {
+    if (!autoRotate) {
+      setRotateIndex(0);
+      setAutoRotate(true);
+      if (rootRef.current && document.fullscreenEnabled) {
+        rootRef.current.requestFullscreen().catch(() => {});
+      }
+    } else {
+      setAutoRotate(false);
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
     }
-    setActiveCameras(next);
-  }, [autoRotate, pageIndex, gridSize]);
+  };
 
   const handleOpenMenu = (slotIndex: number, x: number, y: number) => {
     setActiveSlot(slotIndex);
@@ -41,8 +54,11 @@ export const CameraGrid: React.FC = () => {
   };
 
   const handleSelectCamera = (newCam: Camera) => {
-    setAutoRotate(false); // manual pick stops rotation so it sticks
-    if (activeSlot !== null) {
+    if (autoRotate) {
+      // In rotate mode a manual pick jumps the rotation there.
+      const idx = ALL_CAMERAS.findIndex(c => c.id === newCam.id);
+      if (idx >= 0) setRotateIndex(idx);
+    } else if (activeSlot !== null) {
       setActiveCameras(prev => {
         const next = [...prev];
         next[activeSlot] = newCam;
@@ -54,7 +70,7 @@ export const CameraGrid: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-slate-950 relative text-slate-100 font-sans overflow-hidden">
+    <div ref={rootRef} className="flex flex-col h-screen w-screen bg-slate-950 relative text-slate-100 font-sans overflow-hidden">
       {/* Top Navigation / Controls */}
       <header className="h-16 flex items-center justify-between px-6 z-30 bg-slate-900/90 backdrop-blur-md border-b border-white/10 shrink-0">
         <div className="flex items-center gap-3.5">
@@ -73,10 +89,7 @@ export const CameraGrid: React.FC = () => {
             <span className="text-[9px] uppercase tracking-[0.2em] font-black text-slate-400">Auto-Rotate</span>
             <button
               type="button"
-              onClick={() => {
-                if (!autoRotate) setPageIndex(0);
-                setAutoRotate(!autoRotate);
-              }}
+              onClick={toggleRotate}
               className={`px-3.5 py-1 border transition-all rounded-full font-black text-[10px] tracking-widest ${autoRotate ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]' : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white'}`}
             >
               {autoRotate ? 'ON' : 'OFF'}
@@ -106,14 +119,28 @@ export const CameraGrid: React.FC = () => {
         </div>
       </header>
 
-      {/* Grid Container */}
+      {/* Single-camera rotate view vs normal grid */}
+      {autoRotate ? (
+        <main className="flex-1 relative z-10 overflow-hidden m-2.5 rounded-xl border border-white/10 bg-slate-900 shadow-lg">
+          <CameraPlayer
+            key={ALL_CAMERAS[rotateIndex].id}
+            camera={ALL_CAMERAS[rotateIndex]}
+            onOpenSwitchMenu={(x, y) => handleOpenMenu(0, x, y)}
+            globalAiEnabled={globalAiEnabled}
+            refreshInterval={REFRESH_RATE}
+          />
+          <div className="absolute bottom-2.5 right-2.5 z-20 bg-slate-900/85 backdrop-blur-md border border-white/10 px-2.5 py-1 rounded-md text-[10px] font-mono text-emerald-400 pointer-events-none">
+            AUTO-ROTATE {rotateIndex + 1}/{ALL_CAMERAS.length}
+          </div>
+        </main>
+      ) : (
       <main className={`flex-1 grid gap-2.5 p-2.5 z-10 overflow-hidden ${gridSize === 4 ? 'grid-cols-2 grid-rows-2' : 'grid-cols-3 grid-rows-2'}`}>
         {activeCameras.slice(0, gridSize).map((camera, idx) => (
-          <div 
-            key={idx} 
+          <div
+            key={idx}
             className="relative rounded-xl overflow-hidden border border-white/10 hover:border-indigo-500/50 bg-slate-900 transition-colors shadow-lg"
           >
-            <CameraPlayer 
+            <CameraPlayer
               camera={camera}
               onOpenSwitchMenu={(x, y) => handleOpenMenu(idx, x, y)}
               globalAiEnabled={globalAiEnabled}
@@ -122,6 +149,7 @@ export const CameraGrid: React.FC = () => {
           </div>
         ))}
       </main>
+      )}
 
       {/* Footer Bar */}
       <footer className="h-8 bg-slate-950/90 border-t border-white/10 px-6 flex items-center justify-between z-30 text-[10px] text-slate-400 shrink-0">
@@ -164,7 +192,7 @@ export const CameraGrid: React.FC = () => {
           >
             <div className="bg-slate-800/90 px-4 py-3 border-b border-slate-700 flex items-center justify-between">
               <span className="text-xs text-indigo-400 font-bold uppercase tracking-wider flex items-center gap-2">
-                <Navigation size={13} /> Select Camera (Slot {activeSlot + 1})
+                <Navigation size={13} /> {autoRotate ? 'Select Camera' : `Select Camera (Slot ${activeSlot + 1})`}
               </span>
               <button 
                 type="button"
@@ -180,7 +208,7 @@ export const CameraGrid: React.FC = () => {
             
             <div className="max-h-[380px] overflow-y-auto p-2 divide-y divide-slate-800/60 custom-scrollbar">
               {ALL_CAMERAS.map(cam => {
-                const currentCam = activeCameras[activeSlot];
+                const currentCam = autoRotate ? ALL_CAMERAS[rotateIndex] : activeCameras[activeSlot];
                 const isCurrent = currentCam && cam.id === currentCam.id;
                 return (
                   <button
