@@ -1,16 +1,39 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Camera } from '../types';
 import { ALL_CAMERAS } from '../constants';
 import { CameraPlayer } from './CameraPlayer';
-import { RefreshCw, Activity, Navigation, X } from 'lucide-react';
+import { Activity, Navigation, X } from 'lucide-react';
 
 export const CameraGrid: React.FC = () => {
   const [gridSize, setGridSize] = useState<4 | 6>(4);
   const [activeCameras, setActiveCameras] = useState<Camera[]>(ALL_CAMERAS.slice(0, 6));
-  const [globalAiEnabled, setGlobalAiEnabled] = useState(false);
+  const [globalAiEnabled] = useState(false); // AI toggle removed; stays off
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
   const REFRESH_RATE = 900000; // Hardcoded 15 min (900,000ms)
+  const ROTATE_INTERVAL = 12000; // 12s per page
+
+  const pageCount = Math.max(1, Math.ceil(ALL_CAMERAS.length / gridSize));
+
+  useEffect(() => {
+    if (!autoRotate) return;
+    const id = setInterval(() => {
+      setPageIndex(prev => (prev + 1) % pageCount);
+    }, ROTATE_INTERVAL);
+    return () => clearInterval(id);
+  }, [autoRotate, pageCount]);
+
+  useEffect(() => {
+    if (!autoRotate) return;
+    const start = (pageIndex * gridSize) % ALL_CAMERAS.length;
+    const next: Camera[] = [];
+    for (let i = 0; i < gridSize; i++) {
+      next.push(ALL_CAMERAS[(start + i) % ALL_CAMERAS.length]);
+    }
+    setActiveCameras(next);
+  }, [autoRotate, pageIndex, gridSize]);
 
   const handleOpenMenu = (slotIndex: number, x: number, y: number) => {
     setActiveSlot(slotIndex);
@@ -18,6 +41,7 @@ export const CameraGrid: React.FC = () => {
   };
 
   const handleSelectCamera = (newCam: Camera) => {
+    setAutoRotate(false); // manual pick stops rotation so it sticks
     if (activeSlot !== null) {
       setActiveCameras(prev => {
         const next = [...prev];
@@ -44,27 +68,21 @@ export const CameraGrid: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-6">
-          {/* Global AI Toggle */}
+          {/* Auto-Rotate Toggle */}
           <div className="flex flex-col gap-1 items-center">
-            <span className="text-[9px] uppercase tracking-[0.2em] font-black text-slate-400">AI Analysis</span>
-            <button 
+            <span className="text-[9px] uppercase tracking-[0.2em] font-black text-slate-400">Auto-Rotate</span>
+            <button
               type="button"
-              onClick={() => setGlobalAiEnabled(!globalAiEnabled)}
-              className={`px-3.5 py-1 border transition-all rounded-full font-black text-[10px] tracking-widest ${globalAiEnabled ? 'bg-indigo-500/20 border-indigo-500 text-indigo-400 shadow-[0_0_15px_rgba(99,102,241,0.3)]' : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white'}`}
+              onClick={() => {
+                if (!autoRotate) setPageIndex(0);
+                setAutoRotate(!autoRotate);
+              }}
+              className={`px-3.5 py-1 border transition-all rounded-full font-black text-[10px] tracking-widest ${autoRotate ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]' : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white'}`}
             >
-              {globalAiEnabled ? 'ACTIVE' : 'STANDBY'}
+              {autoRotate ? 'ON' : 'OFF'}
             </button>
           </div>
 
-          {/* Sync Display */}
-          <div className="flex flex-col gap-1 items-center">
-            <span className="text-[9px] uppercase tracking-[0.2em] font-black text-slate-400">Refresh Rate</span>
-            <div className="bg-white/5 border border-white/10 text-emerald-400 text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1.5 tracking-wider">
-              <RefreshCw size={11} className="animate-spin" />
-              15:00
-            </div>
-          </div>
-          
           {/* Grid Scale */}
           <div className="flex flex-col gap-1 items-center">
             <span className="text-[9px] uppercase tracking-[0.2em] font-black text-slate-400">Layout</span>
